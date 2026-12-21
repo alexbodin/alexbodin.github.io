@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Decimal Calendar Clock</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0c0c14;
+      color: #dfe8ff;
+      font-family: 'Courier New', Courier, monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2.5rem;
+      padding: 2rem;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      letter-spacing: 0.4em;
+      text-transform: uppercase;
+      color: #78a3e4;
+    }
+
+    /* ── Display labels ──────────────────────────── */
+    .display-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .display-label {
+      font-size: 0.6rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: #8599d4;
+    }
+
+    /* ── Main display ─────────────────────────────── */
+    .decimal-display {
+      display: flex;
+      align-items: baseline;
+      gap: 0;
+      font-size: clamp(1.75rem, 8vw, 5rem);
+      font-weight: bold;
+      letter-spacing: 0.05em;
+    }
+
+    .seg-year   { color: #88aaff; }
+    .seg-sep1   { color: #7788bb; }
+    .seg-day    { color: #55ddcc; }
+    .seg-dot    { color: #7788bb; }
+    .seg-h      { color: #ffcc55; }
+    .seg-mm     { color: #ff8855; }
+    .seg-sss    { color: #ee5599; }
+    .seg-month  { color: #bb77ff; }
+    .seg-dom    { color: #44ddaa; }
+
+    /* ── Segment tooltips ────────────────────────── */
+    .seg-wrap {
+      position: relative;
+      display: inline-block;
+    }
+
+    .tip-box {
+      display: none;
+      position: absolute;
+      top: calc(100% + 0.5rem);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f1524;
+      border: 1px solid #1e2a44;
+      border-radius: 6px;
+      padding: 0.5rem 0.8rem;
+      font-size: 0.7rem;
+      font-weight: normal;
+      line-height: 1.6;
+      white-space: nowrap;
+      color: #c8d8ff;
+      z-index: 20;
+      pointer-events: none;
+      text-align: left;
+      letter-spacing: 0.02em;
+    }
+
+    .tip-box strong {
+      display: block;
+      letter-spacing: 0.06rem;
+      text-transform: uppercase;
+      font-size: 0.65rem;
+      margin-bottom: 0.1rem;
+    }
+
+    .tip-range {
+      display: block;
+      color: #9aafec;
+      font-size: 0.6rem;
+      margin-top: 0.1rem;
+    }
+
+    .seg-wrap:hover .tip-box { display: block; }
+
+    /* ── Reference section ───────────────────────── */
+    .ref-section {
+      width: min(600px, 90vw);
+      border: 1px solid #1e2a44;
+      border-radius: 6px;
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .ref-section > h2 {
+      font-size: 0.75rem;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: #749bd4;
+    }
+
+    .ref-sub {
+      font-size: 0.62rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #93a4da;
+      margin: 0 0 0.5rem;
+    }
+
+    .ref-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.72rem;
+    }
+
+    .ref-table th {
+      color: #7788bb;
+      text-align: left;
+      letter-spacing: 0.08em;
+      padding: 0.15rem 0.5rem 0.3rem;
+      border-bottom: 1px solid #1e2a44;
+      font-size: 0.62rem;
+      text-transform: uppercase;
+    }
+
+    .ref-table td {
+      padding: 0.25rem 0.5rem;
+      border-bottom: 1px solid #111827;
+      color: #aabbdd;
+    }
+
+    .ref-table tr:last-child td { border-bottom: none; }
+    .ref-table .hi { color: #c8d8ff; font-weight: bold; }
+
+    /* ── Analog clock ──────────────────────────── */
+    .clock-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .clock-legend {
+      display: flex;
+      gap: 1.5rem;
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+    }
+
+    /* ── Progress bars ────────────────────────────── */
+    .bars {
+      width: min(600px, 90vw);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.7rem;
+    }
+
+    .bar-label {
+      width: 7.5rem;
+      color: #7788bb;
+      text-align: right;
+      letter-spacing: 0.1em;
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 4px;
+      background: #1a1a2a;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.08s linear;
+    }
+
+    .bar-pct {
+      width: 3.5rem;
+      color: #6677aa;
+      text-align: left;
+    }
+
+    .bar-year   .bar-fill { background: #88aaff; }
+    .bar-day    .bar-fill { background: #55ddcc; }
+    .bar-h      .bar-fill { background: #ffcc55; }
+    .bar-mm     .bar-fill { background: #ff8855; }
+    .bar-sss    .bar-fill { background: #ee5599; }
+
+    /* ── Converter ─────────────────────────────────── */
+    .converter {
+      width: min(600px, 90vw);
+      border: 1px solid #1e2a44;
+      border-radius: 6px;
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .converter h2 {
+      font-size: 0.75rem;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: #5577aa;
+    }
+
+    .conv-input-row {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .conv-input-row input[type="datetime-local"] {
+      flex: 1;
+      background: #0c0c14;
+      border: 1px solid #1e2a44;
+      border-radius: 4px;
+      color: #c8d8ff;
+      font-family: inherit;
+      font-size: 0.85rem;
+      padding: 0.45rem 0.65rem;
+      outline: none;
+      color-scheme: dark;
+    }
+
+    .conv-input-row input[type="datetime-local"]:focus {
+      border-color: #334488;
+    }
+
+    .conv-btn {
+      background: #1a2440;
+      border: 1px solid #334488;
+      border-radius: 4px;
+      color: #88aaff;
+      font-family: inherit;
+      font-size: 0.8rem;
+      letter-spacing: 0.15em;
+      padding: 0.45rem 1rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+
+    .conv-btn:hover { background: #22305a; }
+
+    .conv-result {
+      display: none;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .conv-result.visible { display: flex; }
+
+    .conv-result-main {
+      display: flex;
+      align-items: baseline;
+      gap: 0;
+      font-size: clamp(1.4rem, 4vw, 2.2rem);
+      font-weight: bold;
+      letter-spacing: 0.05em;
+    }
+
+    .conv-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0.4rem 1rem;
+      text-align: center;
+      font-size: 0.75rem;
+    }
+
+    .conv-unit-value {
+      font-size: 1.1rem;
+      font-weight: bold;
+    }
+
+    .conv-unit-label {
+      color: #7788bb;
+      font-size: 0.6rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .conv-error {
+      color: #ee5599;
+      font-size: 0.75rem;
+      display: none;
+    }
+
+    .conv-error.visible { display: block; }
+
+    /* ── Reference ────────────────────────────────── */
+    .reference {
+      font-size: 0.7rem;
+      color: #8ea5ec;
+      letter-spacing: 0.1em;
+    }
+
+    #real-time { color: #a7bbf7; }
+
+    /* ── Legend ───────────────────────────────────── */
+    .legend {
+      display: flex;
+      gap: 1.5rem;
+      font-size: 0.65rem;
+      color: #6677aa;
+      letter-spacing: 0.1em;
+    }
+
+    /* ── Calendar section ───────────────────────── */
+    .cal-section {
+      width: min(1200px, 95vw);
+      border: 1px solid #1e2a44;
+      border-radius: 6px;
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .cal-section > h2 {
+      font-size: 0.75rem;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: #5577aa;
+    }
+
+    .cal-example {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .cal-caption {
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #7788bb;
+    }
+
+    .cal-note {
+      font-size: 0.6rem;
+      color: #6677aa;
+      letter-spacing: 0.08em;
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: 4.5rem repeat(10, 1fr);
+      gap: 0.2rem 0.25rem;
+    }
+
+    .cal-rl {
+      font-size: 0.7rem;
+      color: #6677aa;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 0.4rem;
+      letter-spacing: 0.04em;
+    }
+
+    .cal-dh {
+      text-align: center;
+      font-size: 0.7rem;
+      color: #6677aa;
+      padding-bottom: 0.2rem;
+      border-bottom: 1px solid #1e2a44;
+    }
+
+    .cal-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.05rem;
+      font-size: 0.8rem;
+      border-radius: 3px;
+      background: #0d1422;
+      color: #adbee0;
+      padding: 0.2rem 0.1rem;
+      min-height: 1.8rem;
+    }
+
+    .cal-doy {
+      font-size: 0.7rem;
+      color: #637588;
+      line-height: 1;
+    }
+
+    .cal-cell.today {
+      background: #1a3060;
+      color: #6c88cf;
+      font-weight: bold;
+      outline: 1px solid #3355aa;
+    }
+
+    .cal-cell.cal-leap {
+      background: #1a0e33;
+      color: #bb77ff;
+      outline: 1px solid #7744cc;
+    }
+
+    .cal-cell.cal-empty {
+      background: transparent;
+    }
+
+    /* weekend: day-of-week 3, 7, 8, 9 */
+    .cal-cell.weekend .cal-dom  { color: #cc6655; }
+    .cal-cell.weekend .cal-doy  { color: #7a4444; }
+    /* public holiday */
+    .cal-cell.holiday .cal-dom  { color: #ee3344; }
+    .cal-cell.holiday .cal-doy  { color: #993344; }
+    /* today overrides weekend/holiday colour */
+    .cal-cell.today .cal-dom    { color: #6c88cf; }
+    .cal-cell.today .cal-doy    { color: #4a6099; }
+    /* column header tint for weekend columns */
+    .cal-dh.weekend-hdr         { color: #cc6655; }
+
+    .cal-months-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem 2rem;
+    }
+
+    .cal-month-block {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .cal-month-block.current-month .cal-caption {
+      color: #88aaff;
+    }
+
+    @media (max-width: 800px) {
+      .cal-months-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ── Advantages section ─────────────────────── */
+    .adv-section {
+      width: min(1200px, 95vw);
+      border: 1px solid #1e2a44;
+      border-radius: 6px;
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .adv-section > h2 {
+      font-size: 0.75rem;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: #5577aa;
+    }
+
+    .adv-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem 1.5rem;
+    }
+
+    .adv-card {
+      background: #0d1422;
+      border: 1px solid #1a2540;
+      border-radius: 6px;
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .adv-card--wide {
+      grid-column: 1 / -1;
+    }
+
+    .adv-icon {
+      color: #334d88;
+      font-size: 0.55rem;
+      line-height: 1;
+    }
+
+    .adv-card h3 {
+      font-size: 0.75rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #88aaff;
+      font-weight: bold;
+    }
+
+    .adv-card p {
+      font-size: 0.72rem;
+      color: #9fb5e0;
+      line-height: 1.65;
+      letter-spacing: 0.03em;
+    }
+
+    .adv-mono {
+      font-family: 'Courier New', Courier, monospace;
+      color: #c8d8ff;
+      white-space: nowrap;
+    }
+
+    .adv-list {
+      margin: 0.5rem 0 0 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      font-size: 0.72rem;
+      color: #9fb5e0;
+      line-height: 1.65;
+      letter-spacing: 0.03em;
+    }
+
+    .adv-list li::marker {
+      color: #334d88;
+    }
+
+    @media (max-width: 800px) {
+      .adv-grid { grid-template-columns: 1fr; }
+      .adv-card--wide { grid-column: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Decimal Calendar</h1>
+
+  <div class="display-group">
+    <span class="display-label">yyyy-ddd.h:mm:sss</span>
+    <div class="decimal-display">
+      <span class="seg-wrap">
+        <span class="seg-year" id="d-year"></span>
+        <span class="tip-box"><strong>Year</strong>Calendar year, unchanged from Gregorian<span class="tip-range">yyyy &middot; any year</span></span>
+      </span>
+      <span class="seg-sep1">-</span>
+      <span class="seg-wrap">
+        <span class="seg-day" id="d-day"></span>
+        <span class="tip-box"><strong>Day of year</strong>Days elapsed since Jan&nbsp;1 (zero-indexed). Can also be viewed as week and day of week (wwd)<span class="tip-range">ddd &middot; 000 &ndash; 365</span></span>
+      </span>
+      <span class="seg-dot">.</span>
+      <span class="seg-wrap">
+        <span class="seg-h" id="d-h"></span>
+        <span class="tip-box"><strong>Deciday</strong>One tenth of a day &mdash; 2&thinsp;h 24&thinsp;min<span class="tip-range">h &middot; 0 &ndash; 9</span></span>
+      </span>
+      <span class="seg-dot">:</span>
+      <span class="seg-wrap">
+        <span class="seg-mm" id="d-mm"></span>
+        <span class="tip-box"><strong>Milliday</strong>One hundredth of a deciday or one thousandth of a day &mdash; 1&thinsp;min 26.4&thinsp;s<span class="tip-range">mm &middot; 00 &ndash; 99</span></span>
+      </span>
+      <span class="seg-dot">:</span>
+      <span class="seg-wrap">
+        <span class="seg-sss" id="d-sss"></span>
+        <span class="tip-box"><strong>Microday</strong>One thousandth of a milliday or one millionth of a day &mdash; 86.4&thinsp;ms<span class="tip-range">sss &middot; 000 &ndash; 999</span></span>
+      </span>
+    </div>
+  </div>
+
+  <div class="display-group">
+    <span class="display-label">yyyy-MM-DD.h:mm:sss</span>
+    <div class="decimal-display">
+      <span class="seg-wrap">
+        <span class="seg-year" id="dm-year"></span>
+        <span class="tip-box"><strong>Year</strong>Calendar year, unchanged from Gregorian<span class="tip-range">yyyy &middot; any year</span></span>
+      </span>
+      <span class="seg-sep1">-</span>
+      <span class="seg-wrap">
+        <span class="seg-month" id="dm-month"></span>
+        <span class="tip-box"><strong>Decimal Month</strong>floor(day&nbsp;&divide;&nbsp;30) &mdash; 30 days per month, zero indexed<span class="tip-range">MM &middot; 00 &ndash; 12</span></span>
+      </span>
+      <span class="seg-sep1">-</span>
+      <span class="seg-wrap">
+        <span class="seg-dom" id="dm-dom"></span>
+        <span class="tip-box"><strong>Day of Month</strong>day&nbsp;mod&nbsp;30, zero-indexed<span class="tip-range">DD &middot; 00 &ndash; 29</span></span>
+      </span>
+      <span class="seg-dot">.</span>
+      <span class="seg-wrap">
+        <span class="seg-h" id="dm-h"></span>
+        <span class="tip-box"><strong>Deciday</strong>One tenth of a day &mdash; 2&thinsp;h 24&thinsp;min<span class="tip-range">h &middot; 0 &ndash; 9</span></span>
+      </span>
+      <span class="seg-dot">:</span>
+      <span class="seg-wrap">
+        <span class="seg-mm" id="dm-mm"></span>
+        <span class="tip-box"><strong>Milliday</strong>One hundredth of a deciday or one thousandth of a day &mdash; 1&thinsp;min 26.4&thinsp;s<span class="tip-range">mm &middot; 00 &ndash; 99</span></span>
+      </span>
+      <span class="seg-dot">:</span>
+      <span class="seg-wrap">
+        <span class="seg-sss" id="dm-sss"></span>
+        <span class="tip-box"><strong>Microday</strong>One thousandth of a milliday or one millionth of a day &mdash; 86.4&thinsp;ms<span class="tip-range">sss &middot; 000 &ndash; 999</span></span>
+      </span>
+    </div>
+  </div>
+
+  <div class="clock-wrap">
+    <span class="display-label">Decimal Analog Clock</span>
+    <svg id="clock-svg" viewBox="-120 -120 240 240" style="width:min(300px,85vw);height:min(300px,85vw);">
+      <!-- outer bezel -->
+      <circle cx="0" cy="0" r="118" fill="#080d18"/>
+      <circle cx="0" cy="0" r="108" fill="#0d1422" stroke="#1e2a44" stroke-width="1.5"/>
+      <!-- tick marks and labels injected by JS -->
+      <g id="clock-ticks"></g>
+      <!-- deciday hand (slowest, thickest, shortest) -->
+      <line id="hand-deciday" x1="0" y1="12" x2="0" y2="-58"
+            stroke="#ffcc55" stroke-width="5" stroke-linecap="round" transform="rotate(0)"/>
+      <!-- milliday hand -->
+      <line id="hand-milliday" x1="0" y1="12" x2="0" y2="-76"
+            stroke="#ff8855" stroke-width="3" stroke-linecap="round" transform="rotate(0)"/>
+      <!-- microday hand (fastest, thinnest, longest) -->
+      <line id="hand-microday" x1="0" y1="16" x2="0" y2="-92"
+            stroke="#ee5599" stroke-width="1.5" stroke-linecap="round" transform="rotate(0)"/>
+      <!-- center cap -->
+      <circle cx="0" cy="0" r="6" fill="#c8d8ff"/>
+      <circle cx="0" cy="0" r="3" fill="#0d1422"/>
+    </svg>
+    <div class="clock-legend">
+      <span style="color:#ffcc55">— Deciday</span>
+      <span style="color:#ff8855">— Milliday</span>
+      <span style="color:#ee5599">— Microday</span>
+    </div>
+  </div>
+
+  <div class="bars">
+    <div class="bar-row bar-year">
+      <span class="bar-label">Day / Year</span>
+      <div class="bar-track"><div class="bar-fill" id="p-year"></div></div>
+      <span class="bar-pct" id="pp-year"></span>
+    </div>
+    <div class="bar-row bar-day">
+      <span class="bar-label">Day %</span>
+      <div class="bar-track"><div class="bar-fill" id="p-day"></div></div>
+      <span class="bar-pct" id="pp-day"></span>
+    </div>
+    <div class="bar-row bar-h">
+      <span class="bar-label">Decidays / Day</span>
+      <div class="bar-track"><div class="bar-fill" id="p-h"></div></div>
+      <span class="bar-pct" id="pp-h"></span>
+    </div>
+    <div class="bar-row bar-mm">
+      <span class="bar-label">Millidays / Day</span>
+      <div class="bar-track"><div class="bar-fill" id="p-mm"></div></div>
+      <span class="bar-pct" id="pp-mm"></span>
+    </div>
+    <div class="bar-row bar-sss">
+      <span class="bar-label">Microdays / Day</span>
+      <div class="bar-track"><div class="bar-fill" id="p-sss"></div></div>
+      <span class="bar-pct" id="pp-sss"></span>
+    </div>
+  </div>
+
+  <div class="reference">
+    Gregorian: <span id="real-time"></span>
+    &nbsp;|&nbsp; 1 microday ≈ 86.4 ms
+  </div>
+
+  <div class="legend">
+    <span>1 day = 10 decidays</span>
+    <span>1 deciday = 100 millidays</span>
+    <span>1 milliday = 1000 microdays</span>
+  </div>
+
+  <div class="ref-section">
+    <h2>Reference</h2>
+    <div class="ref-2col">
+      <div>
+        <p class="ref-sub">Decimal &rarr; Gregorian</p>
+        <table class="ref-table">
+          <thead><tr><th>Unit</th><th>Equals</th></tr></thead>
+          <tbody>
+            <tr><td>1 <span class="seg-h">deciday</span></td><td class="hi">2 h 24 min</td></tr>
+            <tr><td>1 <span class="seg-mm">milliday</span></td><td class="hi">1 min 26.4 s</td></tr>
+            <tr><td>1 <span class="seg-sss">microday</span></td><td class="hi">86.4 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <p class="ref-sub">Gregorian &rarr; Decimal</p>
+        <table class="ref-table">
+          <thead><tr><th>Unit</th><th>Equals</th></tr></thead>
+          <tbody>
+            <tr><td>1 hour</td><td class="hi">&asymp; <span class="seg-mm">0.42 decidays</span></td></tr>
+            <tr><td>1 minute</td><td class="hi">&asymp; <span class="seg-sss">0.694 millidays</span></td></tr>
+            <tr><td>1 second</td><td class="hi">&asymp; <span class="seg-sss">11.57 microdays</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="ref-2col">
+      <div>
+        <p class="ref-sub">Gregorian &rarr; Decimal (hourly)</p>
+        <table class="ref-table">
+          <thead><tr><th>Gregorian</th><th>Decimal</th></tr></thead>
+          <tbody>
+            <tr><td>00:00</td><td class="hi">0:00</td></tr>
+            <tr><td>01:00</td><td class="hi">0:42</td></tr>
+            <tr><td>02:00</td><td class="hi">0:83</td></tr>
+            <tr><td>03:00</td><td class="hi">1:25</td></tr>
+            <tr><td>04:00</td><td class="hi">1:67</td></tr>
+            <tr><td>05:00</td><td class="hi">2:08</td></tr>
+            <tr><td>06:00</td><td class="hi">2:50</td></tr>
+            <tr><td>07:00</td><td class="hi">2:92</td></tr>
+            <tr><td>08:00</td><td class="hi">3:33</td></tr>
+            <tr><td>09:00</td><td class="hi">3:75</td></tr>
+            <tr><td>10:00</td><td class="hi">4:17</td></tr>
+            <tr><td>11:00</td><td class="hi">4:58</td></tr>
+            <tr><td>12:00</td><td class="hi">5:00</td></tr>
+            <tr><td>13:00</td><td class="hi">5:42</td></tr>
+            <tr><td>14:00</td><td class="hi">5:83</td></tr>
+            <tr><td>15:00</td><td class="hi">6:25</td></tr>
+            <tr><td>16:00</td><td class="hi">6:67</td></tr>
+            <tr><td>17:00</td><td class="hi">7:08</td></tr>
+            <tr><td>18:00</td><td class="hi">7:50</td></tr>
+            <tr><td>19:00</td><td class="hi">7:92</td></tr>
+            <tr><td>20:00</td><td class="hi">8:33</td></tr>
+            <tr><td>21:00</td><td class="hi">8:75</td></tr>
+            <tr><td>22:00</td><td class="hi">9:17</td></tr>
+            <tr><td>23:00</td><td class="hi">9:58</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <p class="ref-sub">Decimal &rarr; Gregorian (&frac12; deciday)</p>
+        <table class="ref-table">
+          <thead><tr><th>Decimal</th><th>Gregorian</th></tr></thead>
+          <tbody>
+            <tr><td class="hi">0:00</td><td>00:00</td></tr>
+            <tr><td class="hi">0:50</td><td>01:12</td></tr>
+            <tr><td class="hi">1:00</td><td>02:24</td></tr>
+            <tr><td class="hi">1:50</td><td>03:36</td></tr>
+            <tr><td class="hi">2:00</td><td>04:48</td></tr>
+            <tr><td class="hi">2:50</td><td>06:00</td></tr>
+            <tr><td class="hi">3:00</td><td>07:12</td></tr>
+            <tr><td class="hi">3:50</td><td>08:24</td></tr>
+            <tr><td class="hi">4:00</td><td>09:36</td></tr>
+            <tr><td class="hi">4:50</td><td>10:48</td></tr>
+            <tr><td class="hi">5:00</td><td>12:00</td></tr>
+            <tr><td class="hi">5:50</td><td>13:12</td></tr>
+            <tr><td class="hi">6:00</td><td>14:24</td></tr>
+            <tr><td class="hi">6:50</td><td>15:36</td></tr>
+            <tr><td class="hi">7:00</td><td>16:48</td></tr>
+            <tr><td class="hi">7:50</td><td>18:00</td></tr>
+            <tr><td class="hi">8:00</td><td>19:12</td></tr>
+            <tr><td class="hi">8:50</td><td>20:24</td></tr>
+            <tr><td class="hi">9:00</td><td>21:36</td></tr>
+            <tr><td class="hi">9:50</td><td>22:48</td></tr>
+            <tr><td class="hi">9:99</td><td>23:59</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="converter">
+    <h2>Convert Gregorian &rarr; Decimal</h2>
+    <div class="conv-input-row">
+      <input type="datetime-local" id="conv-input" step="1" />
+      <button class="conv-btn" id="conv-btn">Convert</button>
+    </div>
+    <span class="conv-error" id="conv-error">Please enter a valid date and time.</span>
+    <div class="conv-result" id="conv-result">
+      <div class="conv-result-main">
+        <span class="seg-year"  id="cr-year"></span>
+        <span class="seg-sep1">-</span>
+        <span class="seg-day"   id="cr-day"></span>
+        <span class="seg-dot">.</span>
+        <span class="seg-h"     id="cr-h"></span>
+        <span class="seg-dot">:</span>
+        <span class="seg-mm"    id="cr-mm"></span>
+        <span class="seg-dot">:</span>
+        <span class="seg-sss"   id="cr-sss"></span>
+      </div>
+      <div class="conv-grid">
+        <div>
+          <div class="conv-unit-value seg-year" id="cv-year"></div>
+          <div class="conv-unit-label">Year</div>
+        </div>
+        <div>
+          <div class="conv-unit-value seg-day" id="cv-day"></div>
+          <div class="conv-unit-label">Day of year</div>
+        </div>
+        <div>
+          <div class="conv-unit-value seg-h" id="cv-h"></div>
+          <div class="conv-unit-label">Deciday</div>
+        </div>
+        <div>
+          <div class="conv-unit-value seg-mm" id="cv-mm"></div>
+          <div class="conv-unit-label">Milliday</div>
+        </div>
+        <div>
+          <div class="conv-unit-value seg-sss" id="cv-sss"></div>
+          <div class="conv-unit-label">Microday</div>
+        </div>
+      </div>
+      <div class="conv-result-main">
+        <span class="seg-year"   id="cm-year"></span>
+        <span class="seg-sep1">-</span>
+        <span class="seg-month"  id="cm-month"></span>
+        <span class="seg-sep1">-</span>
+        <span class="seg-dom"    id="cm-dom"></span>
+        <span class="seg-dot">.</span>
+        <span class="seg-h"      id="cm-h"></span>
+        <span class="seg-dot">:</span>
+        <span class="seg-mm"     id="cm-mm"></span>
+        <span class="seg-dot">:</span>
+        <span class="seg-sss"    id="cm-sss"></span>
+      </div>
+      <div class="conv-grid">
+        <div>
+          <div class="conv-unit-value seg-year" id="cvm-year"></div>
+          <div class="conv-unit-label">Year</div>
+        </div>
+        <div>
+          <div class="conv-unit-value seg-month" id="cvm-month"></div>
+          <div class="conv-unit-label">Month</div>
+        </div>
+        <div>
+          <div class="conv-unit-value seg-dom" id="cvm-dom"></div>
+          <div class="conv-unit-label">Day of month</div>
+        </div>
+        <div>
+          <div class="conv-unit-value seg-h" id="cvm-h"></div>
+          <div class="conv-unit-label">Deciday</div>
+        </div>
+        <div>
+          <div class="conv-unit-value seg-mm" id="cvm-mm"></div>
+          <div class="conv-unit-label">Milliday</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cal-section">
+    <h2>Calendar View</h2>
+    <div class="cal-months-grid" id="cal-months-grid"></div>
+  </div>
+
+  <div class="adv-section">
+    <h2>Why This Calendar Is Better</h2>
+
+    <div class="adv-grid">
+
+      <div class="adv-card">
+        <div class="adv-icon">&#9670;</div>
+        <h3>One Number Describes the Day</h3>
+        <p>The date within a year is a single integer — the day of year (000&ndash;365). And can be easily used in calculations and comparisons without worrying about month lengths or names.</p>
+      </div>
+
+      <div class="adv-card">
+        <div class="adv-icon">&#9670;</div>
+        <h3>Day as the SI Base Unit</h3>
+        <p>The day is the fundamental unit. All sub-day units are strict decimal fractions of it — deciday, milliday, microday — mirroring how SI prefixes work. No base-60, base-12, or base-24 mixed in.</p>
+      </div>
+
+      <div class="adv-card">
+        <div class="adv-icon">&#9670;</div>
+        <h3>Adjustable Precision, No Ambiguity</h3>
+        <p>The full timestamp is literally one decimal number: <span class="adv-mono seg-h">ddd</span><span class="adv-mono seg-dot">.</span><span class="adv-mono seg-mm">hmmsss</span>. Need less precision? Drop digits from the right. Need more? Extend further. The colon separators are purely cosmetic — the value is always unambiguous.</p>
+      </div>
+
+      <div class="adv-card">
+        <div class="adv-icon">&#9670;</div>
+        <h3>No Special Cases</h3>
+        <p>Every month has exactly 30 days. Week and day-of-month follow from simple division and modulo: <span class="adv-mono">week&nbsp;=&nbsp;&lfloor;ddd&thinsp;/&thinsp;10&rfloor;</span>, <span class="adv-mono">month&nbsp;=&nbsp;&lfloor;ddd&thinsp;/&thinsp;30&rfloor;</span>. Month 12 is the only exception — a tidy remainder drawer at the end of the year, with the leap day isolated there.</p>
+      </div>
+
+      <div class="adv-card">
+        <div class="adv-icon">&#9670;</div>
+        <h3>Trivial Date Arithmetic</h3>
+        <p>Difference between two dates within one year? Subtract. Day of week? <span class="adv-mono">ddd&nbsp;mod&nbsp;10</span>. Days left in the year? <span class="adv-mono">365&nbsp;&minus;&nbsp;ddd</span>. No calendar library needed for the common cases.</p>
+      </div>
+
+      <div class="adv-card">
+        <div class="adv-icon">&#9670;</div>
+        <h3>Natural Sorting</h3>
+        <p>The full date-time string sorts lexicographically and numerically — identical results. Filenames, logs, and databases all become naturally ordered without special handling.</p>
+      </div>
+
+      <div class="adv-card">
+        <div class="adv-icon">&#9670;</div>
+        <h3>No 12/24-Hour Confusion</h3>
+        <p>Decidays run 0&ndash;9, unambiguously. There is no AM/PM, no &ldquo;midnight is 0 or 24?&rdquo; confusion, no timezone abbreviations that differ by the same name. <span class="adv-mono">5:00</span> is always exactly half the day.</p>
+      </div>
+
+      <div class="adv-card adv-card--wide">
+        <div class="adv-icon">&#9670;</div>
+        <h3>A Better Work-Week</h3>
+        <p>A 10-day week enables a <strong>3&thinsp;+&thinsp;1&thinsp;+&thinsp;3&thinsp;+&thinsp;3</strong> pattern: work three days, take one midweek free day, work three more days, then enjoy a <strong>three-day weekend</strong>. Benefits:</p>
+        <ul class="adv-list">
+          <li>Three-day weekends every week improve rest and recovery quality — a longer continuous break is more restorative than two short ones.</li>
+          <li>The midweek free day can float to any of the ten days across different sectors of society, spreading demand for services (restaurants, clinics, transport) more evenly and eliminating the &ldquo;everyone is off the same day&rdquo; bottleneck.</li>
+          <li>Shorter consecutive work runs (3 days maximum before a break) improve focus and reduce burnout compared to the current 5-day sprint.</li>
+          <li>Businesses and institutions can stagger their free day, keeping services continuously available through the entire 10-day week while still giving every individual 4 days off per 10.</li>
+        </ul>
+      </div>
+
+      <div class="adv-card">
+        <div class="adv-icon">&#9670;</div>
+        <h3>Week Numbers Are Obvious</h3>
+        <p>Week number is <span class="adv-mono">&lfloor;ddd&thinsp;/&thinsp;10&rfloor;</span>. Day within the week is <span class="adv-mono">ddd&thinsp;mod&thinsp;10</span>. There are exactly 36 full weeks per year, making per-week planning perfectly uniform.</p>
+      </div>
+
+      <div class="adv-card">
+        <div class="adv-icon">&#9670;</div>
+        <h3>Uniform Month Lengths</h3>
+        <p>Twelve equal 30-day months means monthly comparisons are fair by default. No need to normalize &ldquo;revenue per day&rdquo; because February has 28 days. Quarterly reporting is exactly 3&nbsp;&times;&nbsp;90 days.</p>
+      </div>
+
+      <div class="adv-card">
+        <div class="adv-icon">&#9670;</div>
+        <h3>Computer-Friendly by Design</h3>
+        <p>Computers represent time as a single number (Unix timestamp). The decimal calendar mirrors that philosophy: the date-time is one decimal value, mapping cleanly to floating-point. Conversion is multiplication and division by powers of 10 only.</p>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Convert a JavaScript Date to the decimal calendar representation.
+     *
+     * Decimal day structure (all base-10, no special cases):
+     *   1 day       = 1 000 000 microdays
+     *   1 deciday   =   100 000 microdays  (10 per day)
+     *   1 milliday  =     1 000 microdays  (100 per deciday)
+     *   1 microday  =        86.4 ms       (1000 per milliday)
+     *
+     * Format: yyyy-ddd.hmmsss
+     *   yyyy  – calendar year  (unchanged)
+     *   ddd   – day of year    (000 – 365, January 1st = 000)
+     *   h     – deciday        (0 – 9)
+     *   mm    – milliday       (00 – 99)
+     *   sss   – microday       (000 – 999)
+     *
+     * @param {Date} date
+     * @returns {{
+     *   year: number,
+     *   dayOfYear: number,
+     *   deciday: number,
+     *   milliday: number,
+     *   microday: number,
+     *   formatted: string
+     * }}
+     */
+    function toDecimalDate(date) {
+      const year  = date.getFullYear();
+      const month = date.getMonth();   // 0-indexed
+      const day   = date.getDate();    // 1-indexed
+
+      // Compute day-of-year from calendar fields — immune to DST shifts.
+      // Timestamp arithmetic (date - Jan1) loses an hour across a DST boundary.
+      const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+      const monthDays = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+      let dayOfYear = day - 1;  // Jan 1 → 0
+      for (let m = 0; m < month; m++) dayOfYear += monthDays[m];
+
+      // ms within the current day from local time fields — also DST-safe.
+      const msInDay =
+        date.getHours()        * 3_600_000 +
+        date.getMinutes()      *    60_000 +
+        date.getSeconds()      *     1_000 +
+        date.getMilliseconds();
+
+      const MS_PER_MICRO   = 86.4;                           // MS_PER_DAY / 1_000_000
+      const totalMicrodays = Math.floor(msInDay / MS_PER_MICRO);  // 0 – 999 999
+
+      const deciday  = Math.floor(totalMicrodays / 100_000);           // 0-9
+      const milliday = Math.floor((totalMicrodays % 100_000) / 1_000); // 0-99
+      const microday = totalMicrodays % 1_000;                          // 0-999
+
+      const formatted =
+        String(year).padStart(4, '0') + '-' +
+        String(dayOfYear).padStart(3, '0') + '.' +
+        String(deciday) +
+        String(milliday).padStart(2, '0') +
+        String(microday).padStart(3, '0');
+
+      return { year, dayOfYear, deciday, milliday, microday, formatted };
+    }
+
+    /**
+     * Convert a decimal date object back to an approximate Gregorian Date.
+     * Useful for round-trip verification.
+     *
+     * @param {number} year
+     * @param {number} dayOfYear  – 0-indexed
+     * @param {number} deciday    – 0-9
+     * @param {number} milliday   – 0-99
+     * @param {number} microday   – 0-999
+     * @returns {Date}
+     */
+    function fromDecimalDate(year, dayOfYear, deciday, milliday, microday) {
+      const totalMicrodays = deciday * 100_000 + milliday * 1_000 + microday;
+      const msInDay        = totalMicrodays * 86.4;
+      const startOfYear    = new Date(year, 0, 1);
+      return new Date(startOfYear.getTime() + dayOfYear * 86_400_000 + msInDay);
+    }
+
+    // ── DOM refs ──────────────────────────────────────────────────────────
+    const el = id => document.getElementById(id);
+
+    function daysInYear(year) {
+      return ((year % 4 === 0 && year % 100 !== 0) || year % 400 === 0) ? 366 : 365;
+    }
+
+    function setBar(id, pct) {
+      el('p-' + id).style.width  = (pct * 100).toFixed(2) + '%';
+      el('pp-' + id).textContent = (pct * 100).toFixed(1) + '%';
+    }
+
+    function update() {
+      const now = new Date();
+      const d   = toDecimalDate(now);
+
+      // Main display
+      el('d-year').textContent = String(d.year).padStart(4, '0');
+      el('d-day').textContent  = String(d.dayOfYear).padStart(3, '0');
+      el('d-h').textContent    = String(d.deciday);
+      el('d-mm').textContent   = String(d.milliday).padStart(2, '0');
+      el('d-sss').textContent  = String(d.microday).padStart(3, '0');
+
+      // Progress bars
+      const totalDays = daysInYear(d.year);
+      setBar('year', d.dayOfYear / totalDays);
+      setBar('day',  (d.deciday * 100_000 + d.milliday * 1_000 + d.microday) / 1_000_000);
+      setBar('h',    d.deciday / 10);
+      setBar('mm',   d.milliday / 100);
+      setBar('sss',  d.microday / 1000);
+
+      // Month-format display
+      const month = Math.floor(d.dayOfYear / 30);
+      const dom   = d.dayOfYear % 30;
+      el('dm-year').textContent  = String(d.year).padStart(4, '0');
+      el('dm-month').textContent = String(month).padStart(2, '0');
+      el('dm-dom').textContent   = String(dom).padStart(2, '0');
+      el('dm-h').textContent     = String(d.deciday);
+      el('dm-mm').textContent    = String(d.milliday).padStart(2, '0');
+      el('dm-sss').textContent   = String(d.microday).padStart(3, '0');
+
+      // Calendar highlight
+      for (let m = 0; m <= 12; m++) {
+        const blk = el('cal-block-' + m);
+        if (blk) blk.classList.toggle('current-month', m === month);
+      }
+      for (let m = 0; m < 12; m++) {
+        for (let i = 0; i < 30; i++) {
+          const c = el('mc-' + m + '-' + i);
+          if (c) c.classList.toggle('today', m === month && i === dom);
+        }
+      }
+      for (let i = 0; i <= 5; i++) {
+        const c = el('mc-12-' + i);
+        if (c) c.classList.toggle('today', month === 12 && i === dom);
+      }
+
+      // Analog clock hands
+      const totalMicroInDay = d.deciday * 100_000 + d.milliday * 1_000 + d.microday;
+      const withinDecidayMicro = d.milliday * 1_000 + d.microday;
+      el('hand-deciday').setAttribute('transform',
+        `rotate(${(totalMicroInDay / 1_000_000 * 360).toFixed(4)})`);
+      el('hand-milliday').setAttribute('transform',
+        `rotate(${(withinDecidayMicro / 100_000 * 360).toFixed(4)})`);
+      el('hand-microday').setAttribute('transform',
+        `rotate(${(d.microday / 1_000 * 360).toFixed(4)})`);
+
+      // Gregorian reference
+      el('real-time').textContent = now.toLocaleTimeString([], {
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      });
+
+      // Schedule next update at the start of the next microday (86.4 ms boundary)
+      const MS_PER_MICRO = 86.4;
+      const msInDay =
+        now.getHours()        * 3_600_000 +
+        now.getMinutes()      *    60_000 +
+        now.getSeconds()      *     1_000 +
+        now.getMilliseconds();
+      const msUntilNext = MS_PER_MICRO - (msInDay % MS_PER_MICRO);
+      setTimeout(update, msUntilNext);
+    }
+
+    // ── Calendar init ────────────────────────────────────────────────
+    (function () {
+      const container = el('cal-months-grid');
+      const dayLabels = ['A','B','C','D','E','F','G','H','I','J'];
+      // Weekend: day-of-week indices 3, 7, 8, 9  (doy % 10)
+      const WEEKEND_DOW = new Set([3, 7, 8, 9]);
+      // Swedish public holidays for 2026, as day-of-year (Jan 1 = 0)
+      const HOLIDAY_DAYS_2026 = new Set([
+        0,   // Nyårsdagen        Jan 1
+        5,   // Trettondedag jul  Jan 6
+        96,  // Långfredagen
+        97,  // Påskafton
+        98,  // Påskdagen
+        99,  // Annandag påsk
+        120, // Första maj        May 1
+        137, // Kristi himmelsfrd
+        147, // Pingstdagen
+        156, // Sveriges nat.dag  Jun 6
+        166, // Midsommarafton
+        167, // Midsommardagen
+        303, // Alla helgons dag  Oct 31
+        357, // Julafton          Dec 24
+        358, // Juldagen          Dec 25
+        359, // Annandag jul      Dec 26
+        364, // Nyårsafton        Dec 31
+        365  // Leap day
+      ]);
+      const calYear = new Date().getFullYear();
+      for (let m = 0; m <= 12; m++) {
+        const block = document.createElement('div');
+        block.className = 'cal-month-block';
+        block.id = 'cal-block-' + m;
+        const cap = document.createElement('span');
+        cap.className = 'cal-caption';
+        cap.textContent = m < 12
+          ? 'Month ' + String(m).padStart(2, '0')
+          : 'Month 12 \u2014 remainder (5 days + leap day)';
+        block.appendChild(cap);
+        const gridEl = document.createElement('div');
+        gridEl.className = 'cal-grid';
+        const headerLabel = document.createElement('span');
+        headerLabel.className = 'cal-rl';
+        gridEl.appendChild(headerLabel);
+        for (let i = 0; i < 10; i++) {
+          const dh = document.createElement('span');
+          dh.className = 'cal-dh';
+          if (WEEKEND_DOW.has(i)) dh.classList.add('weekend-hdr');
+          dh.textContent = m < 12 ? dayLabels[i] : String(i);
+          gridEl.appendChild(dh);
+        }
+        if (m < 12) {
+          for (let row = 0; row < 3; row++) {
+            const wkLabel = document.createElement('span');
+            wkLabel.className = 'cal-rl';
+            wkLabel.textContent = 'Week ' + (m * 3 + row);
+            gridEl.appendChild(wkLabel);
+            for (let col = 0; col < 10; col++) {
+              const dayIndex = row * 10 + col;
+              const doy = m * 30 + dayIndex;
+              const cell = document.createElement('span');
+              cell.className = 'cal-cell';
+              if (calYear === 2026 && HOLIDAY_DAYS_2026.has(doy)) {
+                cell.classList.add('holiday');
+              } else if (WEEKEND_DOW.has(doy % 10)) {
+                cell.classList.add('weekend');
+              }
+              cell.id = 'mc-' + m + '-' + dayIndex;
+              const domSpan = document.createElement('span');
+              domSpan.className = 'cal-dom';
+              domSpan.textContent = String(dayIndex);
+              const doyI = document.createElement('i');
+              doyI.className = 'cal-doy';
+              doyI.textContent = String(doy);
+              cell.appendChild(domSpan);
+              cell.appendChild(doyI);
+              gridEl.appendChild(cell);
+            }
+          }
+        } else {
+          const wkLabel = document.createElement('span');
+          wkLabel.className = 'cal-rl';
+          wkLabel.textContent = 'Week 36';
+          gridEl.appendChild(wkLabel);
+          for (let i = 0; i < 10; i++) {
+            const cell = document.createElement('span');
+            if (i < 5) {
+              const doy12 = 360 + i;
+              cell.className = 'cal-cell';
+              if (calYear === 2026 && HOLIDAY_DAYS_2026.has(doy12)) {
+                cell.classList.add('holiday');
+              } else {
+                cell.classList.add('weekend');
+              }
+              cell.id = 'mc-12-' + i;
+              const domSpan = document.createElement('span');
+              domSpan.className = 'cal-dom';
+              domSpan.textContent = String(i);
+              const doyI = document.createElement('i');
+              doyI.className = 'cal-doy';
+              doyI.textContent = String(doy12);
+              cell.appendChild(domSpan);
+              cell.appendChild(doyI);
+            } else if (i === 5) {
+              cell.className = 'cal-cell cal-leap';
+              cell.id = 'mc-12-5';
+              const domSpan = document.createElement('span');
+              domSpan.className = 'cal-dom';
+              domSpan.textContent = '5*';
+              const doyI = document.createElement('i');
+              doyI.className = 'cal-doy';
+              doyI.textContent = '365';
+              cell.appendChild(domSpan);
+              cell.appendChild(doyI);
+            } else {
+              cell.className = 'cal-cell cal-empty';
+            }
+            gridEl.appendChild(cell);
+          }
+        }
+        block.appendChild(gridEl);
+        if (m === 12) {
+          const note = document.createElement('span');
+          note.className = 'cal-note';
+          note.textContent = '* = leap day \u00b7 only present in leap years \u00b7 day 5 of month 12';
+          block.appendChild(note);
+        }
+        container.appendChild(block);
+      }
+    }());
+
+    // ── Analog clock init ───────────────────────────────────────────
+    (function () {
+      const ns    = 'http://www.w3.org/2000/svg';
+      const ticks = el('clock-ticks');
+      for (let i = 0; i < 100; i++) {
+        const angle   = i * 3.6 * Math.PI / 180;
+        const isMajor = i % 10 === 0;
+        const outerR  = 101;
+        const innerR  = isMajor ? 85 : 93;
+        const sin = Math.sin(angle), cos = Math.cos(angle);
+        const line = document.createElementNS(ns, 'line');
+        line.setAttribute('x1', (sin * outerR).toFixed(2));
+        line.setAttribute('y1', (-cos * outerR).toFixed(2));
+        line.setAttribute('x2', (sin * innerR).toFixed(2));
+        line.setAttribute('y2', (-cos * innerR).toFixed(2));
+        line.setAttribute('stroke', isMajor ? '#8899cc' : '#2c3f5a');
+        line.setAttribute('stroke-width', isMajor ? '2.5' : '1');
+        ticks.appendChild(line);
+        if (isMajor) {
+          const lr   = 73;
+          const text = document.createElementNS(ns, 'text');
+          text.setAttribute('x', (sin * lr).toFixed(2));
+          text.setAttribute('y', (-cos * lr).toFixed(2));
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('dominant-baseline', 'central');
+          text.setAttribute('fill', '#9aafec');
+          text.setAttribute('font-size', '13');
+          text.setAttribute('font-family', 'Courier New, monospace');
+          text.setAttribute('font-weight', 'bold');
+          text.textContent = String(i / 10);
+          ticks.appendChild(text);
+        }
+      }
+    }());
+
+    update();
+
+    // ── Converter ────────────────────────────────────────────────────────
+    (function () {
+      const inputEl  = el('conv-input');
+      const btnEl    = el('conv-btn');
+      const resultEl = el('conv-result');
+      const errorEl  = el('conv-error');
+
+      // Pre-fill with current local datetime
+      const now = new Date();
+      const pad = (n, w) => String(n).padStart(w, '0');
+      inputEl.value =
+        now.getFullYear() + '-' +
+        pad(now.getMonth() + 1, 2) + '-' +
+        pad(now.getDate(), 2) + 'T' +
+        pad(now.getHours(), 2) + ':' +
+        pad(now.getMinutes(), 2) + ':' +
+        pad(now.getSeconds(), 2);
+
+      function convert() {
+        const val = inputEl.value;
+        errorEl.classList.remove('visible');
+        resultEl.classList.remove('visible');
+
+        if (!val) {
+          errorEl.classList.add('visible');
+          return;
+        }
+
+        // Parse manually so the value is always treated as local time.
+        // new Date(isoString) without a timezone suffix is inconsistent
+        // across browsers — some treat it as UTC, some as local.
+        const parts = val.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/);
+        if (!parts) {
+          errorEl.classList.add('visible');
+          return;
+        }
+        const date = new Date(
+          Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]),
+          Number(parts[4]), Number(parts[5]), Number(parts[6] ?? 0)
+        );
+        if (isNaN(date.getTime())) {
+          errorEl.classList.add('visible');
+          return;
+        }
+
+        const d = toDecimalDate(date);
+
+        el('cr-year').textContent = String(d.year).padStart(4, '0');
+        el('cr-day').textContent  = String(d.dayOfYear).padStart(3, '0');
+        el('cr-h').textContent    = String(d.deciday);
+        el('cr-mm').textContent   = String(d.milliday).padStart(2, '0');
+        el('cr-sss').textContent  = String(d.microday).padStart(3, '0');
+
+        el('cv-year').textContent = String(d.year).padStart(4, '0');
+        el('cv-day').textContent  = String(d.dayOfYear).padStart(3, '0');
+        el('cv-h').textContent    = String(d.deciday);
+        el('cv-mm').textContent   = String(d.milliday).padStart(2, '0');
+        el('cv-sss').textContent  = String(d.microday).padStart(3, '0');
+
+        const month = Math.floor(d.dayOfYear / 30);
+        const dom   = d.dayOfYear % 30;
+        el('cm-year').textContent  = String(d.year).padStart(4, '0');
+        el('cm-month').textContent = String(month).padStart(2, '0');
+        el('cm-dom').textContent   = String(dom).padStart(2, '0');
+        el('cm-h').textContent     = String(d.deciday);
+        el('cm-mm').textContent    = String(d.milliday).padStart(2, '0');
+        el('cm-sss').textContent   = String(d.microday).padStart(3, '0');
+
+        el('cvm-year').textContent  = String(d.year).padStart(4, '0');
+        el('cvm-month').textContent = String(month).padStart(2, '0');
+        el('cvm-dom').textContent   = String(dom).padStart(2, '0');
+        el('cvm-h').textContent     = String(d.deciday);
+        el('cvm-mm').textContent    = String(d.milliday).padStart(2, '0');
+
+        resultEl.classList.add('visible');
+      }
+
+      btnEl.addEventListener('click', convert);
+      inputEl.addEventListener('keydown', e => { if (e.key === 'Enter') convert(); });
+
+      // Run once on load to show the pre-filled value
+      convert();
+    }());
+  </script>
+</body>
+</html>
